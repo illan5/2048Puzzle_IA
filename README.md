@@ -1,12 +1,15 @@
-# 2048 Game Implementation
+# 2048 Game Implementation IA (Heuristic & Claude)
 
 A Python implementation of the 2048 puzzle game with AI suggestions.
+
+
+<img src="claude-code-icon.png" alt="drawing" width="350"/>
 
 ![](sample-game.gif)
 
 ## Requirements
 
-- Python 3.8 or higher
+- Python 3.14 or higher
 - No external dependencies required for core game
 - Optional: `pytest` for running tests
 
@@ -55,7 +58,7 @@ python game.py
 Run all unit tests:
 
 ```bash
-# Using pytest (recommended)
+# Using pytest
 pytest test_game.py -v
 
 # Using unittest
@@ -87,6 +90,11 @@ python test_game.py
   - Board monotonicity
   - Current score
 
+**ClaudeHintProvider**
+- Implements a Claude agent to provide the hint
+- Encapsulate the call to the Anthropic API and it's parameters
+- Holds exception logic and timeout control
+
 **Direction** (Enum)
 - LEFT, RIGHT, UP, DOWN
 
@@ -111,6 +119,12 @@ The AI uses a heuristic evaluation function that considers:
 - **Score**: Considers current game score
 
 This approach is computationally efficient while providing good suggestions.
+
+#### 3.1 Claude AI Strategy
+Optionally we can use Claude to generate the hint, having always the heuristic approach as backup
+- **Error handling**: Use of requests to properly handle potential errors
+- **Timeout control**: Set a timeout of 5 seconds, after it, continue with the Heuristic hint
+- **Environment variable needed**: `ANTHROPIC_API_KEY`
 
 
 ## Assumptions

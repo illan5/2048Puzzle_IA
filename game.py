@@ -9,6 +9,9 @@ import random
 import copy
 from typing import List, Optional, Tuple
 from enum import Enum
+import os
+import json
+from urllib import request, error
 
 
 class Direction(Enum):
@@ -318,6 +321,60 @@ class AI:
         return best_move
 
 
+class ClaudeHintProvider:
+    @staticmethod
+    def suggest_move(board: Board) -> Optional[Direction]:
+        prompt = {
+            "board": board.grid,
+            "score": board.score,
+            "valid_moves": [d.value for d in Direction]
+        }
+
+        api_key = os.getenv("ANTHROPIC_API_KEY")
+        if not api_key:
+            return None
+
+        body = {
+            "model": "claude-3-5-sonnet-latest",
+            "max_tokens": 20,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": (
+                        "You are helping in a 2048 game. "
+                        "Given this board state, respond with exactly one word: "
+                        "left, right, up, down or None "
+                        "respond None only in the case where no movents are possible "
+                        f"State: {json.dumps(prompt)}"
+                    )
+                }
+            ]
+        }
+
+        req = request.Request(
+            "https://api.anthropic.com/v1/messages",
+            data=json.dumps(body).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "x-api-key": api_key,
+                "anthropic-version": "2023-06-01"
+            },
+            method="POST"
+        )
+
+        try:
+            with request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                text = data["content"][0]["text"].strip().lower()
+
+            for d in Direction:
+                if text == d.value:
+                    return d
+        except (error.HTTPError, error.URLError, json.JSONDecodeError, KeyError, IndexError):
+            return None
+        return None
+
+
 class Game:
     """
     Main game controller for 2048.
@@ -325,7 +382,7 @@ class Game:
     Manages game state, user interaction, and game flow.
     """
 
-    def __init__(self, size: int = 4, win_target: int = 2048):
+    def __init__(self, size: int = 4, win_target: int = 2048, hint_provider: str = "heuristic"):
         """
         Initialize a new game.
 
@@ -337,6 +394,7 @@ class Game:
         self.win_target = win_target
         self.status = GameStatus.PLAYING
         self.ai = AI()
+        self.hint_provider = hint_provider
 
     def start(self) -> None:
         """Start a new game."""
@@ -385,6 +443,10 @@ class Game:
         Returns:
             Suggested direction or None if no moves available
         """
+        if self.hint_provider == "claude":
+            suggestion = ClaudeHintProvider.suggest_move(self.board)
+            if suggestion is not None:
+                return suggestion
         return self.ai.suggest_move(self.board)
 
     def __str__(self) -> str:
@@ -412,7 +474,8 @@ def play_cli():
     print("Welcome to 2048!")
     print_commands()
 
-    game = Game()
+    # If hint provider is not provided, uses Heuristic by default.
+    game = Game(hint_provider="claude")
     game.start()
 
     command_map = {
