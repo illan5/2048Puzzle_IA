@@ -1,0 +1,6 @@
+[project]
+name = "2048Puzzle"
+version = "0.1.0"
+description = "Python implementnation of the game 2048Puzzle"
+requires-python = ">=3.14"
+dependencies = []
