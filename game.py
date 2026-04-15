@@ -14,6 +14,9 @@ import json
 from urllib import request, error
 
 
+SAVE_FILE = "savegame.json"
+
+
 class Direction(Enum):
     """Enumeration for move directions."""
     LEFT = "left"
@@ -58,6 +61,20 @@ class Board:
 
         for _ in range(num_initial_tiles):
             self.add_random_tile(only_twos = True)
+
+    def to_dict(self) -> dict:
+        return {
+            "score": self.score,
+            "size": self.size,
+            "grid": self.grid,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> 'Board':
+        board = cls(size=data["size"])
+        board.grid = data["grid"]
+        board.score = data["score"]
+        return board
 
     def add_random_tile(self, only_twos: bool = False) -> bool:
         """
@@ -396,6 +413,48 @@ class Game:
         self.ai = AI()
         self.hint_provider = hint_provider
 
+    def to_dict(self) -> dict:
+        return {
+            "board": self.board.to_dict(),
+            "win_target": self.win_target,
+            "status": self.status.value,
+            "hint_provider": self.hint_provider,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> 'Game':
+        game = cls(
+            size=data["board"]["size"],
+            win_target=data["win_target"],
+            hint_provider=data.get("hint_provider", "heuristic")
+        )
+        game.board = Board.from_dict(data["board"])
+        game.status = GameStatus(data["status"])
+        return game
+
+    def save_to_file(self, path: str = SAVE_FILE) -> None:
+        """Save game to file."""
+        with open(path, "w", encoding='utf-8') as f:
+            json.dump(self.to_dict(), f, indent=2)
+
+    @classmethod
+    def load_from_file(cls, path: str = SAVE_FILE) -> 'Game':
+        """Load game from file."""
+        with open(path, "r", encoding='utf-8') as f:
+            data = json.load(f)
+        return cls.from_dict(data)
+
+    @classmethod
+    def load_or_create(cls, path: str = SAVE_FILE, **kwargs) -> 'Game':
+        if os.path.exists(path):
+            print("\n---> LOADING LAST GAME!!")
+            return cls.load_from_file(path)
+        game = cls(**kwargs)
+        game.start()
+        game.save_to_file()
+        return game
+
+
     def start(self) -> None:
         """Start a new game."""
         self.board.initialize()
@@ -425,6 +484,7 @@ class Game:
         changed, _ = move_map[direction]()
 
         if changed:
+            self.save_to_file()
             # Add new tile after successful move
             self.board.add_random_tile()
 
@@ -475,8 +535,9 @@ def play_cli():
     print_commands()
 
     # If hint provider is not provided, uses Heuristic by default.
-    game = Game(hint_provider="claude")
-    game.start()
+    # game = Game(hint_provider="claude")
+    # game.start()
+    game = Game.load_or_create()
 
     command_map = {
         'w': Direction.UP, 'up': Direction.UP,

@@ -1,0 +1,35 @@
+{
+  "board": {
+    "score": 8,
+    "size": 4,
+    "grid": [
+      [
+        null,
+        null,
+        2,
+        4
+      ],
+      [
+        null,
+        null,
+        null,
+        4
+      ],
+      [
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        null,
+        null,
+        null,
+        2
+      ]
+    ]
+  },
+  "win_target": 2048,
+  "status": "playing",
+  "hint_provider": "heuristic"
+}
