@@ -395,6 +395,8 @@ class Game:
         self.status = GameStatus.PLAYING
         self.ai = AI()
         self.hint_provider = hint_provider
+        self.history = []
+        self.future = []
 
     def start(self) -> None:
         """Start a new game."""
@@ -422,9 +424,13 @@ class Game:
             Direction.DOWN: self.board.move_down
         }
 
+        before = self._make_snapshot()
         changed, _ = move_map[direction]()
 
         if changed:
+            self.history.append(before)
+            self.future.clear()
+
             # Add new tile after successful move
             self.board.add_random_tile()
 
@@ -449,6 +455,39 @@ class Game:
                 return suggestion
         return self.ai.suggest_move(self.board)
 
+    def _make_snapshot(self) -> dict:
+        """Create a snapshot of the game."""
+        return {
+            "status": self.status,
+            "score": self.board.score,
+            "grid": copy.deepcopy(self.board.grid),
+        }
+
+    def _restore_snapshot(self, snapshot: dict) -> None:
+        """Restore the game snapshot."""
+        self.board.grid = copy.deepcopy(snapshot.get("grid"))
+        self.board.score = snapshot.get("score")
+        self.status = snapshot.get("status")
+
+    def undo(self) -> bool:
+        """Undo the last move."""
+        if not self.history:
+            return False
+        self.future.append(self._make_snapshot())
+        snapshot = self.history.pop()
+        self._restore_snapshot(snapshot)
+        return True
+
+    def redo(self) -> bool:
+        """Restore the last move."""
+        if not self.future:
+            return False
+        self.history.append(self._make_snapshot())
+        snapshot = self.future.pop()
+        self._restore_snapshot(snapshot)
+        return True
+
+
     def __str__(self) -> str:
         """String representation of the game state."""
         return f"Score: {self.board.score}\nStatus: {self.status.value}\n\n{self.board}"
@@ -465,6 +504,8 @@ def play_cli():
         print("  a/left         - Move left")
         print("  d/right        - Move right")
         print("  h/hint         - Get AI suggestion")
+        print("  u/undo         - Undo move")
+        print("  r/redo         - Redo move")
         print("  c/commands     - Show the commands")
         print("  n/new          - Start new game")
         print("  q/quit         - Quit game")
@@ -519,6 +560,12 @@ def play_cli():
                 print(f"AI suggests: {suggestion.value.upper()}")
             else:
                 print("No moves available!")
+        elif command in ['u', 'undo']:
+            if not game.undo():
+                print("Nothing to undo.")
+        elif command in ['r', 'redo']:
+            if not game.redo():
+                print("Nothing to redo.")
         elif command in command_map:
             direction = command_map[command]
             if not game.move(direction):
