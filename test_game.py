@@ -283,8 +283,6 @@ class TestGame(unittest.TestCase):
 
         # Try to move (should fail and detect loss)
         self.game.move(Direction.LEFT)
-        if not self.game.board.can_move():
-            self.game.status = GameStatus.LOST
         self.assertEqual(self.game.status, GameStatus.LOST)
 
 

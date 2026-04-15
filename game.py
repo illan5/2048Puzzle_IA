@@ -399,7 +399,7 @@ class Game:
     def start(self) -> None:
         """Start a new game."""
         self.board.initialize()
-        self.status = GameStatus.PLAYING
+        self._refresh_status()
 
     def move(self, direction: Direction) -> bool:
         """
@@ -428,13 +428,19 @@ class Game:
             # Add new tile after successful move
             self.board.add_random_tile()
 
-            # Check game status
-            if self.board.has_won(self.win_target):
-                self.status = GameStatus.WON
-            elif not self.board.can_move():
-                self.status = GameStatus.LOST
-
+        # Check game status
+        self._refresh_status()
         return changed
+
+    def _refresh_status(self) -> None:
+        """Refresh the game status."""
+
+        if self.board.has_won(self.win_target):
+            self.status = GameStatus.WON
+        elif not self.board.can_move():
+            self.status = GameStatus.LOST
+        else:
+            self.status = GameStatus.PLAYING
 
     def get_ai_suggestion(self) -> Optional[Direction]:
         """
