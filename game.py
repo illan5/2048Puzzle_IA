@@ -13,6 +13,10 @@ import os
 import json
 from urllib import request, error
 
+from pynput.keyboard import Key, Listener
+
+command = None
+game = None
 
 class Direction(Enum):
     """Enumeration for move directions."""
@@ -453,31 +457,41 @@ class Game:
         """String representation of the game state."""
         return f"Score: {self.board.score}\nStatus: {self.status.value}\n\n{self.board}"
 
+def print_commands():
+    """Print the available commands."""
+    print("=" * 50)
+    print("\nCommands:")
+    print("  w/up           - Move up")
+    print("  s/down         - Move down")
+    print("  a/left         - Move left")
+    print("  d/right        - Move right")
+    print("  h/hint         - Get AI suggestion")
+    print("  c/commands     - Show the commands")
+    print("  n/new          - Start new game")
+    print("  q/quit         - Quit game")
+    print("=" * 50)
 
-def play_cli():
-    """Command-line interface for playing 2048."""
-    def print_commands():
-        """Print the available commands."""
-        print("=" * 50)
-        print("\nCommands:")
-        print("  w/up           - Move up")
-        print("  s/down         - Move down")
-        print("  a/left         - Move left")
-        print("  d/right        - Move right")
-        print("  h/hint         - Get AI suggestion")
-        print("  c/commands     - Show the commands")
-        print("  n/new          - Start new game")
-        print("  q/quit         - Quit game")
-        print("=" * 50)
+def prepare():
+    """
+
+    :return:
+    """
 
     print("=" * 50)
     print("Welcome to 2048!")
     print_commands()
 
     # If hint provider is not provided, uses Heuristic by default.
+    global game
     game = Game(hint_provider="claude")
     game.start()
+    print(f"\n{game}\n")
+    print("Enter command: ")
 
+
+
+def play_cli(key):
+    """Command-line interface for playing 2048."""
     command_map = {
         'w': Direction.UP, 'up': Direction.UP,
         's': Direction.DOWN, 'down': Direction.DOWN,
@@ -485,47 +499,60 @@ def play_cli():
         'd': Direction.RIGHT, 'right': Direction.RIGHT
     }
 
-    while True:
-        print(f"\n{game}\n")
+    global game
+    global command
+    command = key.char
 
-        if game.status != GameStatus.PLAYING:
-            if game.status == GameStatus.WON:
-                print("CONGRATULATIONS! You reached 2048!")
-            else:
-                print("GAME OVER! No more moves available.")
+    # while True:
 
-            play_again = input("\nPlay again? (y/n): ").lower()
-            if play_again == 'y':
-                game = Game()
-                game.start()
-                continue
-            else:
-                break
 
-        command = input("Enter command: ").lower().strip()
 
-        if command in ['q', 'quit']:
-            print("Sad to see you going. It was too difficult for you? ;)")
-            break
-        elif command in ['c', 'commands']:
-            print_commands()
-        elif command in ['n', 'new']:
+    if game.status != GameStatus.PLAYING:
+        if game.status == GameStatus.WON:
+            print("CONGRATULATIONS! You reached 2048!")
+        else:
+            print("GAME OVER! No more moves available.")
+
+        play_again = input("\nPlay again? (y/n): ").lower()
+        if play_again == 'y':
             game = Game()
             game.start()
-            print("New game started!")
-        elif command in ['h', 'hint']:
-            suggestion = game.get_ai_suggestion()
-            if suggestion:
-                print(f"AI suggests: {suggestion.value.upper()}")
-            else:
-                print("No moves available!")
-        elif command in command_map:
-            direction = command_map[command]
-            if not game.move(direction):
-                print("Invalid move! Try another direction.")
+
+
+    # command = input("Enter command: ").lower().strip()
+
+
+    if command in ['q', 'quit']:
+        print("Sad to see you going. It was too difficult for you? ;)")
+        # break
+    elif command in ['c', 'commands']:
+        print_commands()
+    elif command in ['n', 'new']:
+        game = Game()
+        game.start()
+        print("New game started!")
+    elif command in ['h', 'hint']:
+        suggestion = game.get_ai_suggestion()
+        if suggestion:
+            print(f"AI suggests: {suggestion.value.upper()}")
         else:
-            print("Invalid command! Try again.")
+            print("No moves available!")
+    elif command in command_map:
+        direction = command_map[command]
+        if not game.move(direction):
+            print("Invalid move! Try another direction.")
+    else:
+        print("Invalid command! Try again.")
+
+    print(f"\n{game}\n")
+    print("Enter command: ")
+
+
+
 
 
 if __name__ == "__main__":
-    play_cli()
+    prepare()
+    with Listener(
+            on_release=play_cli) as listener:
+        listener.join()
